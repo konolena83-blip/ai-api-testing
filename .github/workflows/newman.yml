@@ -29,8 +29,8 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install Newman 6
-        run: npm install -g newman@6
+      - name: Install Newman 6 and htmlextra reporter
+        run: npm install -g newman@6 newman-reporter-htmlextra
 
       - name: Show versions
         run: |
@@ -39,10 +39,13 @@ jobs:
 
       - name: Run collection
         run: |
-          mkdir -p results
+          mkdir -p results reports
           newman run collections/petstore-collection.json \
-            --reporters cli,json \
-            --reporter-json-export results/newman-report.json
+            --reporters cli,json,htmlextra \
+            --reporter-json-export results/newman-report.json \
+            --reporter-htmlextra-export reports/index.html \
+            --reporter-htmlextra-title "Petstore API regression - run #${{ github.run_number }}" \
+            --reporter-htmlextra-browserTitle "Petstore API regression"
 
       - name: Upload JSON report
         if: always()
@@ -52,3 +55,43 @@ jobs:
           path: results/newman-report.json
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-html-report
+          path: reports/index.html
+          if-no-files-found: warn
+          retention-days: 14
+
+      # Pages artifact is built only on main and also when assertions fail,
+      # as long as the HTML report exists.
+      - name: Upload Pages artifact
+        if: always() && github.ref == 'refs/heads/main' && hashFiles('reports/index.html') != ''
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: reports
+
+  deploy-report:
+    name: Publish report to GitHub Pages
+    needs: newman
+    # Runs on main even when the newman job failed (failed assertions),
+    # but not when it was cancelled.
+    if: always() && github.ref == 'refs/heads/main' && needs.newman.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+      actions: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
