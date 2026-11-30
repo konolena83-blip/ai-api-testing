@@ -55,6 +55,22 @@ Another environment:
 newman run collections/petstore-collection.json --env-var baseUrl=https://my-host/api/v3
 ```
 
+## CI (GitHub Actions)
+
+Workflow `.github/workflows/newman.yml` — **API regression (Newman)**.
+
+- **When it runs:** on push to `main` that changes `collections/**` or the workflow itself, and manually
+  (Actions → API regression (Newman) → Run workflow).
+- **What it does:** Node 20 + `newman@6` run the collection with the `cli`, `json` and `htmlextra` reporters.
+- **Artifacts** (on the run's Summary page, kept 14 days, uploaded even when assertions fail):
+  - `newman-report` — `newman-report.json`, machine-readable results;
+  - `newman-html-report` — `index.html`, the htmlextra report.
+- **GitHub Pages:** on `main` a separate job `Publish report to GitHub Pages` publishes the latest HTML report,
+  also when assertions fail (the run itself still turns red):
+  **https://konolena83-blip.github.io/ai-api-testing/**
+
+  Pages must be enabled once: repository **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
 ## Project structure
 
 ```
